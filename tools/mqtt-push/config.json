@@ -1,0 +1,13 @@
+{
+  "broker": "broker.emqx.io",
+  "port_tcp": 1883,
+  "port_wss": 8084,
+  "wss_path": "/mqtt",
+  "namespace": "lamgo5swtf4t",
+  "topics": {
+    "announcement": "lensatlas/lamgo5swtf4t/announcement",
+    "database": "lensatlas/lamgo5swtf4t/database",
+    "used": "lensatlas/lamgo5swtf4t/used"
+  },
+  "note": "公共 broker 无鉴权，topic 用随机命名空间防误订阅；数据本身为公开器材参数与公告，非敏感。"
+}

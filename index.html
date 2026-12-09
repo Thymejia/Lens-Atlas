@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lens Atlas · 镜头图鉴</title>
+<style>
+/* ============================================================
+   Lens Atlas 官网 · 16:9 演示版
+   配色严格取自 App 主题与图标：--accent #3f6bf0 / --accent-2 #7b5cf0
+   不引入粉、青、橙等高饱和色
+   ============================================================ */
+:root{
+  --a:#3f6bf0;            /* App --accent */
+  --a2:#7b5cf0;           /* App --accent-2 */
+  --a-deep:#2f55c8;       /* App --accent-text */
+  --ink:#f3f4fb;
+  --mute:rgba(235,238,252,.62);
+  --dim:rgba(235,238,252,.38);
+  --bg0:#06070d;
+  --bg1:#0b0d18;
+  --line:rgba(160,175,255,.14);
+  --ease:cubic-bezier(.22,1,.36,1);
+  --spring:cubic-bezier(.34,1.42,.64,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#000;overflow:hidden}
+body{
+  font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;
+  color:var(--ink);-webkit-font-smoothing:antialiased;
+}
+
+/* ---------- 16:9 画布：固定 1920×1080 设计稿，等比缩放铺满窗口 ---------- */
+#stage{position:fixed;inset:0;display:grid;place-items:center;background:#000}
+#frame{
+  position:relative;width:1920px;height:1080px;flex:none;
+  transform-origin:center center;overflow:hidden;
+  background:radial-gradient(120% 90% at 50% 0%,#131735 0%,var(--bg1) 42%,var(--bg0) 100%);
+}
+
+/* ---------- 背景光影层（全部收在裁剪容器里，避免撑宽文档） ---------- */
+.bg{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.aurora{position:absolute;inset:-22%;filter:blur(110px);opacity:.95}
+.aurora i{position:absolute;border-radius:50%;display:block}
+.aurora i:nth-child(1){width:44%;height:52%;left:6%;top:10%;background:radial-gradient(circle,rgba(63,107,240,.50),transparent 68%);animation:drift1 26s ease-in-out infinite}
+.aurora i:nth-child(2){width:40%;height:48%;right:5%;top:14%;background:radial-gradient(circle,rgba(123,92,240,.46),transparent 68%);animation:drift2 31s ease-in-out infinite}
+.aurora i:nth-child(3){width:52%;height:44%;left:24%;bottom:2%;background:radial-gradient(circle,rgba(63,107,240,.30),transparent 70%);animation:drift3 37s ease-in-out infinite}
+.aurora i:nth-child(4){width:30%;height:34%;left:44%;top:32%;background:radial-gradient(circle,rgba(123,92,240,.26),transparent 70%);animation:drift1 22s ease-in-out infinite reverse}
+@keyframes drift1{0%,100%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(6%,5%,0) scale(1.14)}}
+@keyframes drift2{0%,100%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(-7%,6%,0) scale(1.12)}}
+@keyframes drift3{0%,100%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(4%,-6%,0) scale(1.16)}}
+
+.grid{
+  position:absolute;inset:0;opacity:.5;
+  background-image:
+    linear-gradient(rgba(150,170,255,.055) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(150,170,255,.055) 1px,transparent 1px);
+  background-size:72px 72px;
+  -webkit-mask-image:radial-gradient(78% 70% at 50% 40%,#000 20%,transparent 82%);
+          mask-image:radial-gradient(78% 70% at 50% 40%,#000 20%,transparent 82%);
+}
+.spot{
+  position:absolute;inset:0;mix-blend-mode:screen;
+  background:radial-gradient(760px circle at var(--mx,50%) var(--my,40%),rgba(63,107,240,.20),rgba(123,92,240,.08) 44%,transparent 72%);
+}
+#dust{position:absolute;inset:0;width:100%;height:100%}
+.noise{
+  position:absolute;inset:0;opacity:.04;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.vig{position:absolute;inset:0;background:radial-gradient(120% 100% at 50% 50%,transparent 52%,rgba(3,4,10,.72) 100%)}
+
+/* ---------- 滚动容器 ---------- */
+#scroller{position:absolute;inset:0;z-index:2;overflow-y:auto;overflow-x:hidden;scroll-behavior:smooth;scrollbar-width:none}
+#scroller::-webkit-scrollbar{display:none}
+section{position:relative;width:1920px;padding:0 120px}
+
+/* ---------- 通用排版 ---------- */
+.eyebrow{
+  display:inline-flex;align-items:center;gap:12px;
+  padding:9px 20px;border-radius:999px;
+  font-size:17px;letter-spacing:.06em;color:#cfd6ff;
+  background:linear-gradient(180deg,rgba(63,107,240,.20),rgba(123,92,240,.10));
+  border:1px solid rgba(140,160,255,.26);
+  box-shadow:0 0 0 1px rgba(63,107,240,.06),0 10px 40px -14px rgba(63,107,240,.7);
+}
+.eyebrow b{width:8px;height:8px;border-radius:50%;background:linear-gradient(135deg,var(--a),var(--a2));box-shadow:0 0 14px 2px rgba(63,107,240,.9)}
+.h1{
+  font-size:118px;line-height:1.04;letter-spacing:-.04em;font-weight:800;text-wrap:balance;
+  background:linear-gradient(100deg,#fff 8%,#c9d4ff 44%,var(--a) 78%,var(--a2) 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.h2{font-size:64px;line-height:1.14;letter-spacing:-.03em;font-weight:760;text-wrap:balance}
+.h2 em{font-style:normal;background:linear-gradient(100deg,#c9d4ff,var(--a),var(--a2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{font-size:23px;line-height:1.62;color:var(--mute);text-wrap:balance}
+
+/* ---------- 按钮 ---------- */
+.btn{
+  position:relative;display:inline-flex;align-items:center;gap:12px;
+  height:64px;padding:0 34px;border-radius:999px;border:0;cursor:pointer;
+  font:inherit;font-size:21px;font-weight:650;color:#fff;text-decoration:none;
+  background:linear-gradient(120deg,var(--a),var(--a2));
+  box-shadow:0 1px 0 rgba(255,255,255,.28) inset,0 18px 50px -14px rgba(63,107,240,.85);
+  transition:transform .34s var(--spring),box-shadow .34s var(--ease);
+  overflow:hidden;
+}
+.btn::after{
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.34) 50%,transparent 70%);
+  transform:translateX(-120%);animation:sheen 4.2s var(--ease) infinite;
+}
+@keyframes sheen{0%,62%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
+.btn:hover{transform:translateY(-3px) scale(1.02);box-shadow:0 1px 0 rgba(255,255,255,.34) inset,0 26px 66px -12px rgba(63,107,240,.95)}
+.btn.ghost{
+  background:rgba(255,255,255,.05);color:#e6e9ff;
+  border:1px solid rgba(150,170,255,.26);box-shadow:none;
+}
+.btn.ghost::after{display:none}
+.btn.ghost:hover{background:rgba(63,107,240,.14);border-color:rgba(63,107,240,.6)}
+
+/* ============================================================
+   HERO
+   ============================================================ */
+.hero{height:1080px;display:grid;grid-template-columns:1fr 760px;align-items:center;gap:40px}
+.hero-l{position:relative;z-index:3}
+.hero-l .eyebrow{margin-bottom:34px}
+.hero-l .lead{margin-top:30px;max-width:660px}
+.hero-cta{margin-top:46px;display:flex;gap:18px;align-items:center}
+.hero-note{margin-top:26px;font-size:17px;color:var(--dim);display:flex;gap:22px;align-items:center}
+.hero-note span{display:inline-flex;align-items:center;gap:8px}
+.hero-note i{width:5px;height:5px;border-radius:50%;background:var(--a);box-shadow:0 0 10px var(--a)}
+
+.hero-r{position:relative;height:1000px;display:grid;place-items:center}
+/* 镜头光圈装置 */
+.iris{position:relative;width:720px;height:720px;display:grid;place-items:center}
+.iris .beam{
+  position:absolute;inset:0;border-radius:50%;
+  background:conic-gradient(from 0deg,transparent 0deg,rgba(63,107,240,.55) 60deg,rgba(123,92,240,.42) 120deg,transparent 190deg,rgba(63,107,240,.34) 250deg,transparent 330deg);
+  filter:blur(34px);opacity:.9;animation:spin 16s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.iris .ring{position:absolute;border-radius:50%;border:1px solid rgba(150,170,255,.20)}
+.iris .ring:nth-of-type(1){inset:0;animation:breathe 7s var(--ease) infinite}
+.iris .ring:nth-of-type(2){inset:9%;border-color:rgba(150,170,255,.15);animation:breathe 7s var(--ease) infinite .9s}
+.iris .ring:nth-of-type(3){inset:18%;border-color:rgba(150,170,255,.11);animation:breathe 7s var(--ease) infinite 1.8s}
+.iris .ring:nth-of-type(4){inset:27%;border-style:dashed;border-color:rgba(63,107,240,.30);animation:spin 42s linear infinite reverse}
+@keyframes breathe{0%,100%{transform:scale(1);opacity:.7}50%{transform:scale(1.045);opacity:1}}
+.iris .halo{
+  position:absolute;inset:16%;border-radius:50%;
+  background:radial-gradient(circle,rgba(63,107,240,.34),rgba(123,92,240,.14) 52%,transparent 72%);
+  filter:blur(26px);animation:pulse 6s var(--ease) infinite;
+}
+@keyframes pulse{0%,100%{opacity:.75;transform:scale(1)}50%{opacity:1;transform:scale(1.08)}}
+
+/* 手机装置（真实截图） */
+.phone{
+  position:relative;width:356px;height:770px;border-radius:54px;flex:none;
+  background:linear-gradient(160deg,#2b2f55,#0e1022 46%,#1a1d3d);
+  padding:11px;
+  box-shadow:
+    0 0 0 1px rgba(160,175,255,.26) inset,
+    0 0 0 2px rgba(10,12,26,.9),
+    0 60px 120px -30px rgba(0,0,0,.9),
+    0 0 130px -20px rgba(63,107,240,.60);
+}
+.phone::before{
+  content:"";position:absolute;left:50%;top:20px;width:96px;height:24px;margin-left:-48px;
+  border-radius:999px;background:#07080f;z-index:3;
+}
+.phone .scr{position:relative;width:100%;height:100%;border-radius:44px;overflow:hidden;background:#f4f4f8}
+.phone .scr img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top center;display:block}
+.phone .scr .glare{
+  position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(125deg,rgba(255,255,255,.20) 0%,transparent 30%,transparent 70%,rgba(63,107,240,.12) 100%);
+}
+.phone .scr .fade{position:absolute;inset:0;background:#f4f4f8;opacity:0;transition:opacity .7s var(--ease);pointer-events:none}
+.phone.swap .scr .fade{opacity:1}
+
+/* 浮动小卡 */
+.chip{
+  position:absolute;display:flex;align-items:center;gap:12px;
+  padding:14px 20px;border-radius:22px;
+  background:linear-gradient(180deg,rgba(22,26,52,.92),rgba(12,14,30,.92));
+  border:1px solid rgba(150,170,255,.22);
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  box-shadow:0 24px 60px -22px rgba(0,0,0,.85),0 0 60px -24px rgba(63,107,240,.7);
+  font-size:18px;color:#e9ecff;white-space:nowrap;
+}
+.chip b{font-size:24px;font-weight:760;color:#fff;letter-spacing:-.01em}
+.chip .dot{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;
+  background:linear-gradient(135deg,var(--a),var(--a2));box-shadow:0 0 24px -4px rgba(63,107,240,.9)}
+.chip .dot svg{width:20px;height:20px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.c1{left:-40px;top:120px;animation:float 6.4s var(--ease) infinite}
+.c2{right:-52px;top:300px;animation:float 7.6s var(--ease) infinite .8s}
+.c3{left:-62px;bottom:150px;animation:float 6.9s var(--ease) infinite 1.6s}
+.c4{right:-26px;bottom:96px;animation:float 7.2s var(--ease) infinite 2.4s}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-16px)}}
+
+/* ============================================================
+   数据带
+   ============================================================ */
+.stats{padding-top:40px;padding-bottom:120px}
+.stats-in{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:0;
+  border-radius:34px;overflow:hidden;
+  background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.015)),rgba(8,10,22,.72);
+  border:1px solid var(--line);
+  box-shadow:0 40px 100px -40px rgba(0,0,0,.9),0 0 120px -50px rgba(63,107,240,.55);
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+}
+.stat{padding:48px 44px;position:relative;border-right:1px solid var(--line)}
+.stat:last-child{border-right:0}
+.stat::before{
+  content:"";position:absolute;left:0;right:0;top:0;height:2px;
+  background:linear-gradient(90deg,transparent,var(--a),var(--a2),transparent);
+  opacity:0;transition:opacity .5s var(--ease);
+}
+.stat.on::before{opacity:1}
+.stat .n{font-size:76px;font-weight:800;letter-spacing:-.04em;line-height:1;
+  background:linear-gradient(100deg,#fff,#c9d4ff 50%,var(--a));-webkit-background-clip:text;background-clip:text;color:transparent}
+.stat .u{font-size:22px;font-weight:700;margin-left:8px;color:#c9d4ff;-webkit-text-fill-color:#c9d4ff}
+.stat .k{margin-top:14px;font-size:20px;color:var(--mute)}
+.stat .s{margin-top:6px;font-size:16px;color:var(--dim)}
+
+/* ============================================================
+   功能区（真实截图 + 功能说明）
+   ============================================================ */
+.feat{padding-top:70px;padding-bottom:130px}
+.feat-head{display:flex;align-items:flex-end;justify-content:space-between;gap:60px;margin-bottom:72px}
+.feat-head .lead{max-width:600px}
+
+.frow{display:grid;grid-template-columns:520px 1fr;gap:96px;align-items:center;margin-bottom:130px}
+.frow:last-child{margin-bottom:0}
+.frow.rev{grid-template-columns:1fr 520px}
+.frow.rev .ftxt{order:2}
+.frow.rev .fdev{order:1}
+
+/* 装置组：主手机 + 侧手机 */
+.fdev{position:relative;height:800px;display:grid;place-items:center;padding-bottom:56px}
+.fdev .phone.main{width:318px;height:688px;z-index:2}
+.fdev .phone.side{
+  position:absolute;width:250px;height:541px;border-radius:42px;padding:9px;opacity:.92;
+  filter:saturate(.92) brightness(.86);
+}
+.fdev .phone.side::before{width:70px;height:18px;top:15px;margin-left:-35px}
+.fdev .phone.side .scr{border-radius:34px}
+.fdev .phone.side.s-l{left:0;top:110px;transform:rotate(-7deg) scale(.96)}
+.fdev .phone.side.s-r{right:0;bottom:126px;transform:rotate(7deg) scale(.96)}
+.fdev .glow{
+  position:absolute;width:620px;height:620px;border-radius:50%;
+  background:radial-gradient(circle,rgba(63,107,240,.36),rgba(123,92,240,.16) 50%,transparent 72%);
+  filter:blur(46px);animation:pulse 7s var(--ease) infinite;
+}
+.fdev .tagrow{position:absolute;left:50%;bottom:0;transform:translateX(-50%);display:flex;gap:10px;z-index:6;white-space:nowrap}
+.fdev .tagrow span{
+  padding:9px 17px;border-radius:999px;font-size:15px;color:#e6e9ff;
+  background:linear-gradient(180deg,rgba(26,32,66,.96),rgba(14,17,38,.96));
+  border:1px solid rgba(150,170,255,.30);
+  box-shadow:0 12px 30px -14px rgba(0,0,0,.9),0 0 26px -14px rgba(63,107,240,.9);
+}
+
+/* 文字侧 */
+.ftxt .no{
+  font-size:19px;font-weight:700;letter-spacing:.14em;color:var(--a);
+  display:flex;align-items:center;gap:14px;margin-bottom:20px;
+}
+.ftxt .no::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(63,107,240,.6),transparent)}
+.ftxt h3{font-size:52px;line-height:1.16;letter-spacing:-.03em;font-weight:760;text-wrap:balance}
+.ftxt p{margin-top:22px;font-size:22px;line-height:1.66;color:var(--mute);max-width:640px;text-wrap:pretty}
+.flist{margin-top:32px;display:grid;gap:14px}
+.flist li{
+  list-style:none;display:flex;gap:16px;align-items:flex-start;
+  font-size:20px;line-height:1.5;color:#dfe3fb;
+}
+.flist li i{
+  flex:none;width:28px;height:28px;margin-top:2px;border-radius:9px;display:grid;place-items:center;
+  background:linear-gradient(135deg,var(--a),var(--a2));
+  box-shadow:0 0 20px -4px rgba(63,107,240,.9);
+}
+.flist li i svg{width:15px;height:15px;stroke:#fff;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.flist li b{color:#fff;font-weight:700}
+.fmetrics{margin-top:34px;display:flex;gap:16px;flex-wrap:wrap}
+.fmetrics div{
+  padding:14px 22px;border-radius:20px;
+  background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02)),rgba(8,10,22,.6);
+  border:1px solid var(--line);
+}
+.fmetrics b{display:block;font-size:32px;font-weight:800;letter-spacing:-.03em;
+  background:linear-gradient(100deg,#fff,#c9d4ff,var(--a));-webkit-background-clip:text;background-clip:text;color:transparent}
+.fmetrics span{display:block;margin-top:4px;font-size:15px;color:var(--dim)}
+
+/* ============================================================
+   流程时间轴
+   ============================================================ */
+.flow{padding-top:70px;padding-bottom:130px}
+.flow-in{position:relative;margin-top:76px;display:grid;grid-template-columns:repeat(4,1fr);gap:34px}
+.flow-in::before{
+  content:"";position:absolute;left:0;right:0;top:74px;height:2px;
+  background:linear-gradient(90deg,transparent,var(--a) 12%,var(--a2) 88%,transparent);
+  transform-origin:left center;transform:scaleX(var(--beam,0));
+  box-shadow:0 0 24px 1px rgba(63,107,240,.8);
+  transition:transform 1.6s var(--ease);
+}
+.step{position:relative;padding-top:0}
+.step .dot{
+  width:56px;height:56px;border-radius:50%;display:grid;place-items:center;
+  font-size:22px;font-weight:800;color:#fff;
+  background:linear-gradient(135deg,var(--a),var(--a2));
+  box-shadow:0 0 0 8px rgba(63,107,240,.12),0 0 44px -6px rgba(63,107,240,.95);
+  margin-bottom:46px;position:relative;z-index:2;
+}
+.step h4{font-size:28px;font-weight:740;letter-spacing:-.02em}
+.step p{margin-top:12px;font-size:18px;line-height:1.6;color:var(--mute)}
+.step .ph{
+  margin-top:22px;width:212px;border-radius:22px;overflow:hidden;
+  border:1px solid rgba(150,170,255,.22);
+  box-shadow:0 26px 60px -26px rgba(0,0,0,.9),0 0 60px -30px rgba(63,107,240,.8);
+}
+.step .ph img{display:block;width:100%;height:auto}
+
+/* ============================================================
+   品牌条
+   ============================================================ */
+.brands{padding-top:20px;padding-bottom:130px}
+.brand-grid{margin-top:64px;display:grid;grid-template-columns:repeat(4,1fr);gap:22px 40px}
+.brow{padding:20px 0;border-bottom:1px solid var(--line)}
+.brow .t{display:flex;justify-content:space-between;align-items:baseline;font-size:22px;color:#e6e9ff;margin-bottom:14px}
+.brow .t b{font-weight:740}
+.brow .t span{font-size:18px;color:var(--dim);font-variant-numeric:tabular-nums}
+.brow .bar{height:8px;border-radius:999px;background:rgba(150,170,255,.10);overflow:hidden}
+.brow .bar i{display:block;height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,var(--a),var(--a2));box-shadow:0 0 18px rgba(63,107,240,.9);transition:width 1.2s var(--ease)}
+
+/* ============================================================
+   同步 / 推送
+   ============================================================ */
+.push{padding-top:70px;padding-bottom:130px}
+.push-in{display:grid;grid-template-columns:1fr 620px;gap:90px;align-items:center}
+.push-list{margin-top:40px;display:grid;gap:18px}
+.push-list li{
+  list-style:none;display:flex;gap:18px;align-items:center;
+  padding:24px 28px;border-radius:26px;
+  background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.015)),rgba(8,10,22,.62);
+  border:1px solid var(--line);
+}
+.push-list li .ic{
+  flex:none;width:54px;height:54px;border-radius:17px;display:grid;place-items:center;
+  background:linear-gradient(135deg,var(--a),var(--a2));box-shadow:0 0 30px -6px rgba(63,107,240,.95);
+}
+.push-list li .ic svg{width:26px;height:26px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.push-list li b{display:block;font-size:23px;font-weight:720}
+.push-list li span{display:block;margin-top:5px;font-size:18px;color:var(--mute)}
+
+.sync{position:relative;height:620px;display:grid;place-items:center}
+.sync .core{
+  position:relative;width:230px;height:230px;border-radius:50%;display:grid;place-items:center;
+  background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.22),transparent 52%),linear-gradient(135deg,var(--a),var(--a2));
+  box-shadow:0 0 0 1px rgba(255,255,255,.22) inset,0 0 110px -10px rgba(63,107,240,.95);
+  z-index:3;
+}
+.sync .core svg{width:96px;height:96px;stroke:#fff;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.sync .wave{position:absolute;border-radius:50%;border:1.5px solid rgba(110,140,255,.42);animation:wave 4.4s var(--ease) infinite}
+.sync .wave:nth-of-type(1){width:330px;height:330px;animation-delay:0s}
+.sync .wave:nth-of-type(2){width:450px;height:450px;animation-delay:.7s}
+.sync .wave:nth-of-type(3){width:570px;height:570px;animation-delay:1.4s}
+@keyframes wave{0%{transform:scale(.72);opacity:0}30%{opacity:.9}100%{transform:scale(1.12);opacity:0}}
+.sync .node{
+  position:absolute;display:flex;align-items:center;gap:10px;padding:12px 18px;border-radius:18px;
+  font-size:17px;color:#e9ecff;white-space:nowrap;z-index:4;
+  background:linear-gradient(180deg,rgba(22,26,52,.94),rgba(12,14,30,.94));
+  border:1px solid rgba(150,170,255,.24);
+  box-shadow:0 20px 50px -20px rgba(0,0,0,.9),0 0 50px -26px rgba(63,107,240,.8);
+}
+.sync .node i{width:9px;height:9px;border-radius:50%;background:linear-gradient(135deg,var(--a),var(--a2));box-shadow:0 0 12px var(--a)}
+.sync .n1{left:10px;top:66px;animation:float 6.2s var(--ease) infinite}
+.sync .n2{right:6px;top:120px;animation:float 7.1s var(--ease) infinite .9s}
+.sync .n3{left:0;bottom:104px;animation:float 6.7s var(--ease) infinite 1.7s}
+.sync .n4{right:22px;bottom:70px;animation:float 7.4s var(--ease) infinite 2.5s}
+
+/* ============================================================
+   结尾 CTA
+   ============================================================ */
+.cta{padding:0 120px 150px}
+.cta-in{
+  position:relative;overflow:hidden;border-radius:46px;padding:110px 90px;text-align:center;
+  background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.015)),rgba(8,10,22,.74);
+  border:1px solid var(--line);
+  box-shadow:0 50px 130px -50px rgba(0,0,0,.95),0 0 160px -60px rgba(63,107,240,.7);
+}
+.cta-in::before{
+  content:"";position:absolute;left:50%;top:-42%;width:1100px;height:1100px;margin-left:-550px;border-radius:50%;
+  background:radial-gradient(circle,rgba(63,107,240,.50),rgba(123,92,240,.22) 44%,transparent 70%);
+  filter:blur(70px);animation:pulse 8s var(--ease) infinite;
+}
+.cta-in>*{position:relative;z-index:2}
+.cta-in .h2{font-size:76px}
+.cta-in p{margin:26px auto 0;max-width:760px;font-size:22px;line-height:1.62;color:var(--mute);text-wrap:balance}
+.cta-btns{margin-top:52px;display:flex;gap:20px;justify-content:center}
+.cta-meta{margin-top:34px;font-size:17px;color:var(--dim)}
+
+footer{padding:0 120px 80px;display:flex;justify-content:space-between;align-items:center;font-size:17px;color:var(--dim)}
+footer a{color:#c9d4ff;text-decoration:none}
+
+/* ============================================================
+   滚动揭示
+   ============================================================ */
+.rv{opacity:0;transform:translateY(46px);transition:opacity .9s var(--ease),transform 1.05s var(--ease)}
+.rv.on{opacity:1;transform:none}
+.rv.d1{transition-delay:.1s}.rv.d2{transition-delay:.2s}.rv.d3{transition-delay:.3s}
+.rv.d4{transition-delay:.4s}.rv.d5{transition-delay:.5s}
+.mask{overflow:hidden;display:block}
+.mask>span{display:block;transform:translateY(112%);transition:transform 1.15s var(--ease)}
+.mask.on>span{transform:none}
+
+/* 滚动进度条 */
+#prog{position:absolute;left:0;top:0;height:3px;z-index:9;width:100%;transform-origin:left center;transform:scaleX(0);
+  background:linear-gradient(90deg,var(--a),var(--a2));box-shadow:0 0 18px rgba(63,107,240,.9)}
+
+html.rec #scroller{scroll-behavior:auto}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important}
+}
+</style>
+</head>
+<body>
+<div id="stage"><div id="frame">
+
+  <!-- ===== 背景光影 ===== -->
+  <div class="bg" aria-hidden="true">
+    <div class="aurora"><i></i><i></i><i></i><i></i></div>
+    <div class="grid"></div>
+    <div class="spot"></div>
+    <canvas id="dust"></canvas>
+    <div class="noise"></div>
+    <div class="vig"></div>
+  </div>
+  <div id="prog"></div>
+
+  <!-- ===== 内容 ===== -->
+  <div id="scroller">
+
+    <!-- ============ HERO ============ -->
+    <section class="hero">
+      <div class="hero-l">
+        <div class="eyebrow rv"><b></b>镜头图鉴 · 器材决策</div>
+        <h1 class="h1"><span class="mask"><span>选相机，</span></span><span class="mask"><span>不再靠猜。</span></span></h1>
+        <p class="lead rv d1">2852 台机身、1388 支镜头、4856 件配件装进一个 App。答几道题，AI 按你的预算和题材精排 30 台，每台都告诉你为什么是它。</p>
+        <div class="hero-cta rv d2">
+          <a class="btn" href="https://github.com/Thymejia/Lens-Atlas/releases/latest/download/LensAtlas-1.0.01.apk" download>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg>
+            下载 APK
+          </a>
+          <a class="btn ghost" href="https://www.coolapk.com/u/37033433?from=qr" target="_blank" rel="noopener">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-4-.9L3 20l1.3-3.8A8.3 8.3 0 0 1 3 11.5a8.4 8.4 0 0 1 9-8.4 8.4 8.4 0 0 1 9 8.4z"/></svg>
+            酷安 @jia_thyme
+          </a>
+        </div>
+        <div class="hero-note rv d3">
+          <span><i></i>Android 7.0+</span>
+          <span><i></i>离线可用 · 数据随版本推送</span>
+          <span><i></i>版本 1.0.01</span>
+        </div>
+      </div>
+
+      <div class="hero-r">
+        <div class="iris" aria-hidden="true">
+          <div class="beam"></div>
+          <div class="ring"></div><div class="ring"></div><div class="ring"></div><div class="ring"></div>
+          <div class="halo"></div>
+        </div>
+        <div class="phone" id="heroPhone" style="position:absolute">
+          <div class="scr">
+            <img id="heroImg" src="site-assets/shots/01-home.jpg" alt="Lens Atlas 桌面">
+            <div class="fade"></div>
+            <div class="glare"></div>
+          </div>
+        </div>
+        <div class="chip c1"><span class="dot"><svg viewBox="0 0 24 24"><path d="M12 3 4 7v6c0 5 3.4 7.7 8 9 4.6-1.3 8-4 8-9V7z"/></svg></span><span>六维评分<br><b>高感 · 对焦 · 视频</b></span></div>
+        <div class="chip c2"><span class="dot"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span><span>别名搜索<br><b>600D / T3i 都认</b></span></div>
+        <div class="chip c3"><span class="dot"><svg viewBox="0 0 24 24"><path d="M3 17 9 11l4 4 8-8"/><path d="M15 7h6v6"/></svg></span><span>二手参考价<br><b>推算 · 非成交价</b></span></div>
+        <div class="chip c4"><span class="dot"><svg viewBox="0 0 24 24"><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="4"/></svg></span><span>AI 精排<br><b>30 台带理由</b></span></div>
+      </div>
+    </section>
+
+    <!-- ============ 数据带 ============ -->
+    <section class="stats">
+      <div class="stats-in rv">
+        <div class="stat"><div class="n"><span class="cnt" data-to="2852">0</span><span class="u">台</span></div><div class="k">机身</div><div class="s">1994 年至今，含停产型号</div></div>
+        <div class="stat"><div class="n"><span class="cnt" data-to="1388">0</span><span class="u">支</span></div><div class="k">镜头</div><div class="s">按卡口匹配，含转接关系</div></div>
+        <div class="stat"><div class="n"><span class="cnt" data-to="4856">0</span><span class="u">件</span></div><div class="k">配件</div><div class="s">电池、存储、灯光、稳定器</div></div>
+        <div class="stat"><div class="n"><span class="cnt" data-to="30">0</span><span class="u">台</span></div><div class="k">AI 精排</div><div class="s">每台附「为什么是它」</div></div>
+      </div>
+    </section>
+
+    <!-- ============ 功能区 ============ -->
+    <section class="feat">
+      <div class="feat-head">
+        <h2 class="h2 rv">不是给你一张参数表，<br>是给你<em>一个能落地的决定</em>。</h2>
+        <p class="lead rv d1">下面每一屏都是 App 的真实界面，从提问到下单前的最后一步都覆盖到了。</p>
+      </div>
+
+      <!-- 01 问卷 -->
+      <div class="frow">
+        <div class="fdev rv">
+          <div class="glow"></div>
+          <div class="phone side s-l"><div class="scr"><img src="site-assets/shots/04-cam-mode.jpg" alt="选机身入口"><div class="glare"></div></div></div>
+          <div class="phone main"><div class="scr"><img src="site-assets/shots/05-cam-q1-scene.jpg" alt="题材选择"><div class="glare"></div></div></div>
+          <div class="phone side s-r"><div class="scr"><img src="site-assets/shots/07-cam-q6.jpg" alt="后续题目"><div class="glare"></div></div></div>
+          <div class="tagrow"><span>快速 6 题</span><span>详细 12 题</span><span>点选自动跳题</span></div>
+        </div>
+        <div class="ftxt">
+          <div class="no rv">01 — 提问</div>
+          <h3 class="rv d1">12 道题问清你到底拍什么</h3>
+          <p class="rv d2">题材最多选 3 个，预算、画幅、重量、视频需求逐题收敛。不问废话，也不替你做主——每题都能回退重选。</p>
+          <ul class="flist">
+            <li class="rv d2"><i><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></i><span><b>两种深度</b>：赶时间走快速 6 题，想认真挑走详细 12 题</span></li>
+            <li class="rv d3"><i><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></i><span><b>点完自动跳下一题</b>，不用反复找「下一步」</span></li>
+            <li class="rv d4"><i><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></i><span><b>预算留 20%</b>给镜头和配件，不会把钱全砸在机身上</span></li>
+          </ul>
+          <div class="fmetrics rv d4">
+            <div><b>6 / 12</b><span>题目数量</span></div>
+            <div><b>10</b><span>题材可选</span></div>
+            <div><b>80%</b><span>机身预算上限</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 02 AI 精排 -->
+      <div class="frow rev">
+        <div class="fdev rv">
+          <div class="glow"></div>
+          <div class="phone side s-l"><div class="scr"><img src="site-assets/shots/09-after-q.jpg" alt="精排列表"><div class="glare"></div></div></div>
+          <div class="phone main"><div class="scr"><img src="site-assets/shots/10-rank-result.jpg" alt="AI 精排结果"><div class="glare"></div></div></div>
+          <div class="phone side s-r"><div class="scr"><img src="site-assets/shots/08-cam-q9.jpg" alt="题目"><div class="glare"></div></div></div>
+          <div class="tagrow"><span>本地硬筛</span><span>AI 精排</span><span>可重排</span></div>
+        </div>
+        <div class="ftxt">
+          <div class="no rv">02 — 排序</div>
+          <h3 class="rv d1">先本地硬筛，再让 AI 精排 30 台</h3>
+          <p class="rv d2">不联网也能用：本地规则先按卡口、预算、画幅砍掉不合适的，剩下交给 AI 排顺序并写理由。AI 失败自动回退到本地排序，不会卡在转圈。</p>
+          <ul class="flist">
+            <li class="rv d2"><i><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></i><span><b>每台都有「为什么是它」</b>，写的是你的条件，不是套话</span></li>
+            <li class="rv d3"><i><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></i><span><b>合拍率一目了然</b>，不合适就是不合适，不硬塞给你</span></li>
+            <li class="rv d4"><i><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></i><span><b>一键再排一次</b>，改预算或题材立刻重算</span></li>
+          </ul>
+          <div class="fmetrics rv d4">
+            <div><b>30</b><span>精排台数</span></div>
+            <div><b>88%</b><span>合拍率示例</span></div>
+            <div><b>0</b><span>联网依赖</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 03 详情与镜头清单 -->
+      <div class="frow">
+        <div class="fdev rv">
+          <div class="glow"></div>
+          <div class="phone side s-l"><div class="scr"><img src="site-assets/shots/14-detail-spec.jpg" alt="规格"><div class="glare"></div></div></div>
+          <div class="phone main"><div class="scr"><img src="site-assets/shots/13-detail-top.jpg" alt="机身详情"><div class="glare"></div></div></div>
+          <div class="phone side s-r"><div class="scr"><img src="site-assets/shots/21-lens-list.jpg" alt="镜头清单"><div class="glare"></div></div></div>
+          <div class="tagrow"><span>六维雷达</span><span>镜头清单</span><span>卡口匹配</span></div>
+        </div>
+        <div class="ftxt">
+          <div class="no rv">03 — 查证</div>
+          <h3 class="rv d1">点进任何一台，都能看到它能装什么</h3>
+          <p class="rv d2">详情页给全参数、六维雷达和评分条，最关键的是「可直接安装的镜头」——点开就是完整清单，不用再去别处查卡口。</p>
+          <ul class="flist">
+            <li class="rv d2"><i><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></i><span><b>243 支</b>这类数字直接告诉你可选范围有多大</span></li>
+            <li class="rv d3"><i><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></i><span><b>六维雷达</b>：高感、对焦、视频、操控、便携、续航</span></li>
+            <li class="rv d4"><i><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></i><span><b>加入收藏 / 加入对比</b>，随时回来看</span></li>
+          </ul>
+          <div class="fmetrics rv d4">
+            <div><b>6</b><span>评分维度</span></div>
+            <div><b>243</b><span>单机身可用镜头</span></div>
+            <div><b>8</b><span>对比槽位</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 04 对比 -->
+      <div class="frow rev">
+        <div class="fdev rv">
+          <div class="glow"></div>
+          <div class="phone side s-l"><div class="scr"><img src="site-assets/shots/25-compare-scroll2.jpg" alt="对比下半"><div class="glare"></div></div></div>
+          <div class="phone main"><div class="scr"><img src="site-assets/shots/23-compare-three.jpg" alt="对比页"><div class="glare"></div></div></div>
+          <div class="phone side s-r"><div class="scr"><img src="site-assets/shots/24-compare-scroll.jpg" alt="对比中段"><div class="glare"></div></div></div>
+          <div class="tagrow"><span>逐项对比</span><span>蓝字=最优</span><span>最多 8 台</span></div>
+        </div>
+        <div class="ftxt">
+          <div class="no rv">04 — 抉择</div>
+          <h3 class="rv d1">纠结的时候，把它们摆在一起</h3>
+          <p class="rv d2">最多 8 台逐项对比，每一行自动标出最优的那台。不用在几个页面之间来回跳着比数字。</p>
+          <ul class="flist">
+            <li class="rv d2"><i><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></i><span><b>蓝字 = 该项最优</b>，一眼看出谁强在哪</span></li>
+            <li class="rv d3"><i><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></i><span><b>规格 + 性能分段</b>，参数和评分分开看</span></li>
+            <li class="rv d4"><i><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></i><span><b>横向滑动</b>，加到 8 台也不挤</span></li>
+          </ul>
+          <div class="fmetrics rv d4">
+            <div><b>8</b><span>同屏台数</span></div>
+            <div><b>11</b><span>对比行数</span></div>
+            <div><b>1</b><span>最优标记</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 05 配镜头 -->
+      <div class="frow">
+        <div class="fdev rv">
+          <div class="glow"></div>
+          <div class="phone side s-l"><div class="scr"><img src="site-assets/shots/03-pick-mode.jpg" alt="四种配法"><div class="glare"></div></div></div>
+          <div class="phone main"><div class="scr"><img src="site-assets/shots/25-lens-mode.jpg" alt="配镜头"><div class="glare"></div></div></div>
+          <div class="phone side s-r"><div class="scr"><img src="site-assets/shots/22-lens-list-scroll.jpg" alt="镜头列表"><div class="glare"></div></div></div>
+          <div class="tagrow"><span>选机身</span><span>配镜头</span><span>配配件</span><span>配组合</span></div>
+        </div>
+        <div class="ftxt">
+          <div class="no rv">05 — 配套</div>
+          <h3 class="rv d1">机身选完，镜头和配件跟着补齐</h3>
+          <p class="rv d2">四种配法覆盖全部场景：定一台机身、按卡口挑镜头、补齐必需品、或者用手上已有的器材拼一套。</p>
+          <ul class="flist">
+            <li class="rv d2"><i><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></i><span><b>按卡口自动筛</b>，选中机身后只看能装的镜头</span></li>
+            <li class="rv d3"><i><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></i><span><b>配组合</b>：把已有器材登记进来，直接拼套</span></li>
+            <li class="rv d4"><i><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></i><span><b>方案可保存</b>，回头再改不用重来</span></li>
+          </ul>
+          <div class="fmetrics rv d4">
+            <div><b>4</b><span>配法模式</span></div>
+            <div><b>1388</b><span>镜头可选</span></div>
+            <div><b>4856</b><span>配件可选</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 06 搜索与二手 -->
+      <div class="frow rev">
+        <div class="fdev rv">
+          <div class="glow"></div>
+          <div class="phone side s-l"><div class="scr"><img src="site-assets/shots/26-used-market.jpg" alt="二手行情"><div class="glare"></div></div></div>
+          <div class="phone main"><div class="scr"><img src="site-assets/shots/16-search-600d.jpg" alt="搜索 600D"><div class="glare"></div></div></div>
+          <div class="phone side s-r"><div class="scr"><img src="site-assets/shots/11-gear-home.jpg" alt="器材库"><div class="glare"></div></div></div>
+          <div class="tagrow"><span>别名搜索</span><span>二手参考价</span><span>历史时间轴</span></div>
+        </div>
+        <div class="ftxt">
+          <div class="no rv">06 — 兜底</div>
+          <h3 class="rv d1">你习惯叫的名字，它都认</h3>
+          <p class="rv d2">国行叫 600D、美规叫 Rebel T3i、日版叫 Kiss X5——搜哪个都能找到同一台。二手参考价按推算给出，只作参考，不是成交价。</p>
+          <ul class="flist">
+            <li class="rv d2"><i><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></i><span><b>31 条别名映射</b>，覆盖国行 / 美规 / 日版型号</span></li>
+            <li class="rv d3"><i><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></i><span><b>精确型号优先</b>，搜 600D 不会被 HS600D 顶掉</span></li>
+            <li class="rv d4"><i><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></i><span><b>历史上的今天</b>，看看当年今天发布了什么</span></li>
+          </ul>
+          <div class="fmetrics rv d4">
+            <div><b>31</b><span>别名映射</span></div>
+            <div><b>1994</b><span>最早收录年份</span></div>
+            <div><b>9011</b><span>器材总数</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 流程 ============ -->
+    <section class="flow">
+      <h2 class="h2 rv">从打开到决定，<em>四步</em>。</h2>
+      <div class="flow-in" id="flowIn">
+        <div class="step rv d1">
+          <div class="dot">1</div>
+          <h4>说清需求</h4>
+          <p>题材、预算、画幅、重量，6 题或 12 题。</p>
+          <div class="ph"><img src="site-assets/shots/05-cam-q1-scene.jpg" alt="提问"></div>
+        </div>
+        <div class="step rv d2">
+          <div class="dot">2</div>
+          <h4>AI 精排</h4>
+          <p>本地硬筛后交给 AI，30 台带理由。</p>
+          <div class="ph"><img src="site-assets/shots/10-rank-result.jpg" alt="精排"></div>
+        </div>
+        <div class="step rv d3">
+          <div class="dot">3</div>
+          <h4>查证对比</h4>
+          <p>看详情、查镜头清单、摆在一起比。</p>
+          <div class="ph"><img src="site-assets/shots/23-compare-three.jpg" alt="对比"></div>
+        </div>
+        <div class="step rv d4">
+          <div class="dot">4</div>
+          <h4>配套落地</h4>
+          <p>配镜头、补配件、存成方案。</p>
+          <div class="ph"><img src="site-assets/shots/25-lens-mode.jpg" alt="配套"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 品牌 ============ -->
+    <section class="brands">
+      <h2 class="h2 rv">收录 <em>19 个品牌</em>，冷门型号也在。</h2>
+      <p class="lead rv d1" style="margin-top:20px">机身数量前 8 名，数据来自 App 内置数据库实算。</p>
+      <div class="brand-grid" id="brandGrid">
+        <div class="brow rv d1"><div class="t"><b>索尼 Sony</b><span>314</span></div><div class="bar"><i data-w="100%"></i></div></div>
+        <div class="brow rv d1"><div class="t"><b>佳能 Canon</b><span>313</span></div><div class="bar"><i data-w="99.7%"></i></div></div>
+        <div class="brow rv d2"><div class="t"><b>富士 Fujifilm</b><span>277</span></div><div class="bar"><i data-w="88.2%"></i></div></div>
+        <div class="brow rv d2"><div class="t"><b>尼康 Nikon</b><span>253</span></div><div class="bar"><i data-w="80.6%"></i></div></div>
+        <div class="brow rv d3"><div class="t"><b>徕卡 Leica</b><span>190</span></div><div class="bar"><i data-w="60.5%"></i></div></div>
+        <div class="brow rv d3"><div class="t"><b>松下 Panasonic</b><span>187</span></div><div class="bar"><i data-w="59.6%"></i></div></div>
+        <div class="brow rv d4"><div class="t"><b>奥林巴斯 Olympus</b><span>168</span></div><div class="bar"><i data-w="53.5%"></i></div></div>
+        <div class="brow rv d4"><div class="t"><b>宾得 Pentax</b><span>156</span></div><div class="bar"><i data-w="49.7%"></i></div></div>
+      </div>
+    </section>
+
+    <!-- ============ 同步 ============ -->
+    <section class="push">
+      <div class="push-in">
+        <div>
+          <h2 class="h2 rv">数据不用手动更新，<br><em>打开就是最新的</em>。</h2>
+          <p class="lead rv d1" style="margin-top:22px;max-width:620px">作者在服务端改一条数据，你这边下次打开就同步过来。公告、器材库、二手行情三条通道各自独立。</p>
+          <ul class="push-list">
+            <li class="rv d2"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 6h16v12H4z"/><path d="M4 7l8 6 8-6"/></svg></span><div><b>作者公告</b><span>版本说明、二手行情口径、Beta 说明</span></div></li>
+            <li class="rv d3"><span class="ic"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg></span><div><b>器材数据库</b><span>新机、新镜头、新配件直接下发</span></div></li>
+            <li class="rv d4"><span class="ic"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span><div><b>二手行情</b><span>参考价推算，更新较慢，仅供参考</span></div></li>
+          </ul>
+        </div>
+        <div class="sync rv d2" aria-hidden="true">
+          <div class="wave"></div><div class="wave"></div><div class="wave"></div>
+          <div class="core">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg>
+          </div>
+          <div class="node n1"><i></i>作者公告</div>
+          <div class="node n2"><i></i>器材数据库</div>
+          <div class="node n3"><i></i>二手行情</div>
+          <div class="node n4"><i></i>你的 App</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ CTA ============ -->
+    <section class="cta">
+      <div class="cta-in rv">
+        <h2 class="h2">下一次买相机，<br>先打开它。</h2>
+        <p>数据离线内置，同步靠推送，AI 可换自己的密钥。遇到问题直接到酷安找作者反馈。</p>
+        <div class="cta-btns">
+          <a class="btn" href="https://github.com/Thymejia/Lens-Atlas/releases/latest/download/LensAtlas-1.0.01.apk" download>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg>
+            下载 LensAtlas-1.0.01.apk
+          </a>
+          <a class="btn ghost" href="https://www.coolapk.com/u/37033433?from=qr" target="_blank" rel="noopener">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-4-.9L3 20l1.3-3.8A8.3 8.3 0 0 1 3 11.5a8.4 8.4 0 0 1 9-8.4 8.4 8.4 0 0 1 9 8.4z"/></svg>
+            酷安 @jia_thyme
+          </a>
+        </div>
+        <div class="cta-meta">Android 7.0+ · 版本 1.0.01 · 酷安@jia_thyme 出品</div>
+      </div>
+    </section>
+
+    <footer>
+      <div>Lens Atlas · 镜头图鉴</div>
+      <div>Bug 反馈：<a href="https://www.coolapk.com/u/37033433?from=qr" target="_blank" rel="noopener">酷安 @jia_thyme</a></div>
+    </footer>
+
+  </div>
+</div></div>
+
+<script>
+(function(){
+  'use strict';
+  /* ============================================================
+     1. 16:9 画布等比缩放（保证任何窗口都是完整 16:9）
+     ============================================================ */
+  var frame = document.getElementById('frame');
+  function fit(){
+    var s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    frame.style.transform = 'scale(' + s + ')';
+  }
+  window.addEventListener('resize', fit);
+  fit();
+
+  /* ============================================================
+     2. 可注入时钟：录制时由外部驱动，保证逐帧确定性
+     ============================================================ */
+  var CLOCK = { t: 0, manual: false };
+  window.__LA_CLOCK = CLOCK;
+  function now(){ return CLOCK.manual ? CLOCK.t : performance.now(); }
+  window.__LA_SET_MANUAL = function(on){ CLOCK.manual = !!on; };
+
+  /* ============================================================
+     3. 400 个光点粒子（20 的平方）
+     ============================================================ */
+  var cv = document.getElementById('dust'), x = cv.getContext('2d');
+  var N = 20 * 20, W = 1920, H = 1080, dpr = 1, P = [], raf = 0, running = false, sy = 0;
+  var mx = 960, my = 400, mActive = false;
+
+  function rnd(s){ var v = Math.sin(s * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); }
+  function build(){
+    P = [];
+    for (var i = 0; i < N; i++){
+      P.push({
+        x: rnd(i + 1) * W,
+        y: rnd(i + 2) * H,
+        vx: (rnd(i + 3) - .5) * .34,
+        vy: (rnd(i + 4) - .5) * .34,
+        r: .7 + rnd(i + 5) * 2.1,
+        a: .16 + rnd(i + 6) * .5,
+        ph: rnd(i + 7) * 6.283,
+        sp: .5 + rnd(i + 8) * 1.4,
+        dep: .3 + rnd(i + 9) * .7
+      });
+    }
+  }
+  function resize(){
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = W * dpr; cv.height = H * dpr;
+    cv.style.width = W + 'px'; cv.style.height = H + 'px';
+    x.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function draw(){
+    var t = now() / 1000;
+    x.clearRect(0, 0, W, H);
+    var i, j, p, q;
+    /* 连线 */
+    x.lineWidth = 1;
+    for (i = 0; i < N; i++){
+      p = P[i];
+      var px = p.x, py = p.y - sy * p.dep * .06;
+      for (j = i + 1; j < N; j++){
+        q = P[j];
+        var qx = q.x, qy = q.y - sy * q.dep * .06;
+        var dx = px - qx, dy = py - qy, d2 = dx * dx + dy * dy;
+        if (d2 < 9200){
+          var f = 1 - d2 / 9200;
+          x.globalAlpha = f * .2;
+          x.strokeStyle = (i + j) % 2 ? 'rgba(63,107,240,1)' : 'rgba(123,92,240,1)';
+          x.beginPath(); x.moveTo(px, py); x.lineTo(qx, qy); x.stroke();
+        }
+      }
+    }
+    /* 光点 */
+    for (i = 0; i < N; i++){
+      p = P[i];
+      p.x += p.vx; p.y += p.vy;
+      if (p.x < -10) p.x = W + 10; if (p.x > W + 10) p.x = -10;
+      if (p.y < -10) p.y = H + 10; if (p.y > H + 10) p.y = -10;
+      var cx = p.x, cy = p.y - sy * p.dep * .06;
+      var boost = 0;
+      if (mActive){
+        var ddx = cx - mx, ddy = cy - my, dd = Math.sqrt(ddx * ddx + ddy * ddy);
+        if (dd < 230){
+          var k = 1 - dd / 230;
+          cx += ddx / (dd || 1) * k * 26;
+          cy += ddy / (dd || 1) * k * 26;
+          boost = k * .55;
+        }
+      }
+      var tw = .62 + .38 * Math.sin(t * p.sp + p.ph);
+      var g = x.createRadialGradient(cx, cy, 0, cx, cy, p.r * 5.2);
+      var col = i % 3 === 0 ? '123,92,240' : '63,107,240';
+      g.addColorStop(0, 'rgba(' + col + ',' + Math.min(1, p.a * tw + boost) + ')');
+      g.addColorStop(1, 'rgba(' + col + ',0)');
+      x.globalAlpha = 1;
+      x.fillStyle = g;
+      x.beginPath(); x.arc(cx, cy, p.r * 5.2, 0, 6.2832); x.fill();
+    }
+    x.globalAlpha = 1;
+  }
+  function loop(){
+    if (!running) return;
+    draw();
+    raf = requestAnimationFrame(loop);
+  }
+  function start(){ if (running) return; running = true; raf = requestAnimationFrame(loop); }
+  function stop(){ running = false; cancelAnimationFrame(raf); }
+  build(); resize();
+  window.addEventListener('resize', resize);
+  document.addEventListener('visibilitychange', function(){ document.hidden ? stop() : start(); });
+
+  /* 光标聚光 */
+  var spot = document.querySelector('.spot');
+  frame.addEventListener('mousemove', function(e){
+    var r = frame.getBoundingClientRect();
+    var s = r.width / 1920;
+    mx = (e.clientX - r.left) / s; my = (e.clientY - r.top) / s;
+    mActive = true;
+    spot.style.setProperty('--mx', mx + 'px');
+    spot.style.setProperty('--my', my + 'px');
+  });
+  frame.addEventListener('mouseleave', function(){ mActive = false; });
+
+  /* ============================================================
+     4. 滚动揭示 / 计数 / 品牌条 / 光束
+     ============================================================ */
+  var scroller = document.getElementById('scroller');
+  var prog = document.getElementById('prog');
+
+  function onScroll(){
+    sy = scroller.scrollTop;
+    var max = scroller.scrollHeight - scroller.clientHeight;
+    prog.style.transform = 'scaleX(' + (max > 0 ? sy / max : 0) + ')';
+  }
+  scroller.addEventListener('scroll', onScroll, { passive: true });
+
+  var io = new IntersectionObserver(function(es){
+    es.forEach(function(e){
+      if (!e.isIntersecting) return;
+      e.target.classList.add('on');
+      if (e.target.id === 'brandGrid') fillBrands();
+      if (e.target.id === 'flowIn') e.target.style.setProperty('--beam', '1');
+      if (e.target.querySelector && e.target.querySelector('.cnt')) countUp(e.target);
+      io.unobserve(e.target);
+    });
+  }, { root: scroller, threshold: .18 });
+
+  document.querySelectorAll('.rv,.mask,.stat,.stats-in,#brandGrid,#flowIn').forEach(function(el){ io.observe(el); });
+
+  /* 计数滚动 */
+  function countUp(scope){
+    var els = scope.querySelectorAll('.cnt');
+    Array.prototype.forEach.call(els, function(el, k){
+      var to = +el.dataset.to, t0 = now(), dur = 1500 + k * 140;
+      (function step(){
+        var p = Math.min(1, (now() - t0) / dur);
+        var e = 1 - Math.pow(1 - p, 3);
+        el.textContent = Math.round(to * e).toLocaleString('en-US');
+        if (p < 1) requestAnimationFrame(step);
+      })();
+    });
+  }
+  /* 品牌条 */
+  function fillBrands(){
+    var bars = document.querySelectorAll('#brandGrid .bar i');
+    Array.prototype.forEach.call(bars, function(b, k){
+      setTimeout(function(){ b.style.width = b.dataset.w; }, k * 110);
+    });
+  }
+
+  /* ============================================================
+     5. 首屏手机截图轮播（真实界面）
+     ============================================================ */
+  var HERO_SHOTS = [
+    'site-assets/shots/01-home.jpg',
+    'site-assets/shots/03-pick-mode.jpg',
+    'site-assets/shots/05-cam-q1-scene.jpg',
+    'site-assets/shots/10-rank-result.jpg',
+    'site-assets/shots/13-detail-top.jpg',
+    'site-assets/shots/23-compare-three.jpg',
+    'site-assets/shots/16-search-600d.jpg'
+  ];
+  var heroPhone = document.getElementById('heroPhone'), heroImg = document.getElementById('heroImg');
+  var hi = 0, heroTimer = 0;
+  function heroNext(){
+    heroPhone.classList.add('swap');
+    setTimeout(function(){
+      hi = (hi + 1) % HERO_SHOTS.length;
+      heroImg.src = HERO_SHOTS[hi];
+      heroPhone.classList.remove('swap');
+    }, 700);
+  }
+  function heroStart(){ clearInterval(heroTimer); heroTimer = setInterval(heroNext, 3200); }
+  heroStart();
+  window.__LA_HERO = { next: heroNext, start: heroStart, stop: function(){ clearInterval(heroTimer); } };
+
+  /* ============================================================
+     6. 磁吸按钮
+     ============================================================ */
+  document.querySelectorAll('.btn').forEach(function(b){
+    b.addEventListener('mousemove', function(e){
+      var r = b.getBoundingClientRect();
+      var s = r.width / b.offsetWidth || 1;
+      var dx = (e.clientX - r.left - r.width / 2) / s;
+      var dy = (e.clientY - r.top - r.height / 2) / s;
+      b.style.transform = 'translate(' + dx * .18 + 'px,' + dy * .26 + 'px)';
+    });
+    b.addEventListener('mouseleave', function(){ b.style.transform = ''; });
+  });
+
+  window.__LA_READY = true;
+  start();
+  onScroll();
+})();
+</script>
+</body>
+</html>
