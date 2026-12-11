@@ -6,7 +6,7 @@
 
 | 文件 | 作用 |
 | :--- | :--- |
-| `AndroidManifest.xml` | 清单：包名 `com.lensatlas.app`、versionCode 10001、versionName 1.0.01、minSdk 24 / targetSdk 34 |
+| `AndroidManifest.xml` | 清单：包名 `com.lensatlas.app`、versionCode 10002、versionName 1.0.02、minSdk 24 / targetSdk 34 |
 | `MainActivity.java` | WebView Activity：加载 assets、外链跳浏览器、返回键、文件选择 |
 | `build.sh` | 手动构建脚本（aapt2 → javac → d8 → zipalign → apksigner） |
 

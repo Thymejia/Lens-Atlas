@@ -1,5 +1,11 @@
 #!/bin/bash
 set -e
+# ⚠️ 兼容性警示（见 docs/APK兼容性修复说明.md）：
+# targetSdk>=30 时 resources.arsc 必须「未压缩(Stored) + 4字节对齐」，否则小米 -124 / 全厂商拒装。
+# 下方 from-scratch 流程的 [5] zip 追加 dex 步骤可能重压缩 arsc；发布前务必用 unzip -lv 确认
+# resources.arsc 的 Method 为 Stored，并用 zipalign -c -v 4 验证对齐。
+# 已验证可靠的重建流程：apktool b（apktool.yml 的 doNotCompress 含 resources.arsc）
+#   -> zipalign -f -p 4 -> apksigner v1+v2+v3（原 keystore，证书指纹不变）。
 export ANDROID_HOME=/opt/android-sdk
 export ANDROID_SDK_ROOT=/opt/android-sdk
 BT=$ANDROID_HOME/build-tools/34.0.0
@@ -20,7 +26,7 @@ $BT/aapt2 link -o build/base.apk \
   --min-sdk-version 24 \
   --target-sdk-version 34 \
   -A assets \
-  --version-code 10001 --version-name 1.0.01
+  --version-code 10002 --version-name 1.0.02
 
 echo "[3] javac"
 mkdir -p build/classes
@@ -43,11 +49,11 @@ $BT/zipalign -f 4 build/unsigned.apk build/aligned.apk
 
 echo "[7] apksigner 签名"
 $BT/apksigner sign --ks lensatlas.jks --ks-pass pass:lensatlas123 \
-  --key-pass pass:lensatlas123 --v1-signing-enabled true --v2-signing-enabled true \
-  --out "$BASE/LensAtlas-1.0.01.apk" build/aligned.apk
+  --key-pass pass:lensatlas123 --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
+  --min-sdk-version 24 --out "$BASE/LensAtlas-1.0.02.apk" build/aligned.apk
 
 echo "[8] 验证签名"
-$BT/apksigner verify --verbose "$BASE/LensAtlas-1.0.01.apk" | head -20
+$BT/apksigner verify --verbose "$BASE/LensAtlas-1.0.02.apk" | head -20
 
 echo "=== DONE ==="
-ls -la "$BASE/LensAtlas-1.0.01.apk"
+ls -la "$BASE/LensAtlas-1.0.02.apk"
