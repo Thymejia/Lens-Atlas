@@ -26,7 +26,7 @@ $BT/aapt2 link -o build/base.apk \
   --min-sdk-version 24 \
   --target-sdk-version 34 \
   -A assets \
-  --version-code 10002 --version-name 1.0.02
+  --version-code 10003 --version-name 1.0.03
 
 echo "[3] javac"
 mkdir -p build/classes
@@ -50,10 +50,10 @@ $BT/zipalign -f 4 build/unsigned.apk build/aligned.apk
 echo "[7] apksigner 签名"
 $BT/apksigner sign --ks lensatlas.jks --ks-pass pass:lensatlas123 \
   --key-pass pass:lensatlas123 --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
-  --min-sdk-version 24 --out "$BASE/LensAtlas-1.0.02.apk" build/aligned.apk
+  --min-sdk-version 24 --out "$BASE/LensAtlas-1.0.03.apk" build/aligned.apk
 
 echo "[8] 验证签名"
-$BT/apksigner verify --verbose "$BASE/LensAtlas-1.0.02.apk" | head -20
+$BT/apksigner verify --verbose "$BASE/LensAtlas-1.0.03.apk" | head -20
 
 echo "=== DONE ==="
-ls -la "$BASE/LensAtlas-1.0.02.apk"
+ls -la "$BASE/LensAtlas-1.0.03.apk"

@@ -62,7 +62,7 @@ $BT/aapt2 compile --dir res -o build/res.zip
 $BT/aapt2 link -o build/base.apk -I "$AJAR" \
   --manifest AndroidManifest.xml -R build/res.zip --auto-add-overlay \
   --java build/gen --min-sdk-version 24 --target-sdk-version 34 \
-  -A assets --version-code 10002 --version-name 1.0.02
+  -A assets --version-code 10003 --version-name 1.0.03
 
 # 3. 编译 Java
 javac -source 8 -target 8 -bootclasspath "$AJAR" \
@@ -79,10 +79,10 @@ cd build && cp base.apk unsigned.apk && zip -q -j unsigned.apk dex/classes.dex &
 $BT/zipalign -f 4 build/unsigned.apk build/aligned.apk
 $BT/apksigner sign --ks your-key.jks --ks-pass pass:YOUR_PASS \
   --key-pass pass:YOUR_PASS --v1-signing-enabled true --v2-signing-enabled true \
-  --out LensAtlas-1.0.02.apk build/aligned.apk
+  --out LensAtlas-1.0.03.apk build/aligned.apk
 
 # 7. 验证
-$BT/apksigner verify --verbose LensAtlas-1.0.02.apk
+$BT/apksigner verify --verbose LensAtlas-1.0.03.apk
 ```
 
 > **签名密钥不进仓库**。请用你自己的密钥替换 `your-key.jks`；发布版请妥善保管 keystore。

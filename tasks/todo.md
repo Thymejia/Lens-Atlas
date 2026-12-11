@@ -133,3 +133,44 @@
 - [x] 清理 29 张 PNG 中间产物（确认零 HTML 引用后再删，避免二次误删）
 验证证据：全站 28 个 HTML 引用审计——3 份关键交付（官网 19 图 / 新演示稿 8 图 / v1 10 图）零缺失；Playwright 三份交付图片全加载（23/23、8/8、10/10）、零 4xx、零 pageerror，清理后复验仍全绿；成片 ffprobe h264 High / 1920×1080 / yuv420p / bt709 / 30fps / 3829 帧 / 127.63s。
 交付：/workspace/Lens-Atlas-产品演示.html、/workspace/Lens-Atlas-产品演示-16x9.mp4、/workspace/Lens-Atlas-官网.html、/workspace/site-assets/。缺陷：D-2026-12-09-01。
+
+## 2026-12-10 开源发布：GitHub 标准仓库 + Releases + Pages（完成）
+- [x] 因 CodeBuddy GitHub App 无 repo 权限，改用用户手机生成的 Personal Access Token（repo scope）作为发布凭证
+- [x] 云沙箱一键脚本 publish_with_pat.sh：验证令牌 → 建仓库 → 推源码（含 git 历史）→ 开 Pages → 建 Release → 传 APK → 验证
+- [x] Pages 首次 POST 在仓库刚建好时返回 404，单独重试 POST 返回 201 成功（仓库初始化竞态）
+验证证据：仓库/Releases/项目页三条链接 HTTP 200；项目页 4 类图片资源 HTTP 200；APK 下载 1477177 字节与本地 md5 完全一致（af66ea4f...）；令牌临时文件已 shred 删除。
+交付：
+- 仓库 https://github.com/Thymejia/Lens-Atlas
+- 项目主页 https://thymejia.github.io/Lens-Atlas/
+- Releases https://github.com/Thymejia/Lens-Atlas/releases/latest
+- APK 直链 https://github.com/Thymejia/Lens-Atlas/releases/latest/download/LensAtlas-1.0.01.apk
+提醒用户到 https://github.com/settings/tokens 撤销本次 PAT。
+
+## 2026-12-11 APK 兼容性修复（v1.0.02）
+- [x] 查 Android 官方标准：API 35 拒 targetSdk<24，Google Play 2026 要求 35/36；定位 -124 = resources.arsc 未压缩且未 4 字节对齐
+- [x] 根因：旧版 arsc 是 Defl:N 压缩，targetSdk 34 触发 Android 11+ 硬拒
+- [x] 修复：apktool.yml doNotCompress 加 resources.arsc → 重建 → zipalign → 原 keystore 重签 v2+v3 → 版本升 1.0.02
+- [x] 全项验证通过（arsc Stored / 对齐 OK / v2+v3 / 证书一致 / 内容完整）
+交付：/workspace/LensAtlas-1.0.02.apk、APK兼容性修复说明.md、apktool.yml-修复版。
+待办：更新 GitHub Release（需重新提供有 repo 权限的 PAT，上次的已删除）。
+
+## 2026-12-11 更新 GitHub 仓库（趁 PAT 未过期）
+- [x] 验证旧 PAT 仍有效（完整 repo scope），趁 7 天过期前完成仓库更新
+- [x] 源码同步 1.0.01→1.0.02：项目页 5 处下载链接/版本号、README、BUILD、TECHNICAL、MQTT 说明、app 源码标题、build.sh（+v3 签名+arsc 警示）、发布脚本 6 处
+- [x] 加入修复文档 docs/APK兼容性修复说明.md 与 android/tools/apktool.yml（doNotCompress 含 resources.arsc）
+- [x] 推送 11 文件变更（commit 0c2b9a9）
+- [x] 新建 v1.0.02 Release 上传修复 APK；旧 v1.0.01 标记 prerelease+废弃说明；latest 稳定指向 v1.0.02
+- [x] 二次核验发现版本号遗漏 bug：交付包文件名 1.0.02 但包内 manifest 仍是 10001/1.0.01（改 versionInfo 后重建却忘重签）→ 用 final-aligned(10002) 重签替换工作区+Release 资产
+- [x] 补记该 bug 到修复说明并推送（commit fbd9ead）
+验证证据：仓库/Releases/Pages/APK 直链四条 HTTP 200；Pages built；在线项目页显示"版本 1.0.02"+LensAtlas-1.0.02.apk；下载件 MD5=ffc35c00... 与本地一致；包内 versionCode=10002/versionName=1.0.02、arsc compress_type=0(STORED)、zipalign succesful、v2+v3、证书 SHA-256 与旧版一致(dc57a74a...)。
+交付：https://github.com/Thymejia/Lens-Atlas ｜ https://thymejia.github.io/Lens-Atlas/ ｜ https://github.com/Thymejia/Lens-Atlas/releases/latest ｜ APK 直链 latest/download/LensAtlas-1.0.02.apk。
+待办：提醒用户撤销 PAT（github.com/settings/tokens）。
+
+## 2026-12-11 修复结果页返回失效 + 重打包 1.0.03
+- [x] Playwright 真实点击复现：结果页返回后 rankView/hasResult 仍为 true，界面不变
+- [x] 根因：pickBody() 的 rankView&&mt.rank 判断优先于 !pm，两个返回路径（match-back / __appBack）都只清 pm 未清精排状态
+- [x] 修复两处返回逻辑，清 rankView/rank/res + mtReset
+- [x] 回归 13/13 PASS（快速/详细两模式 + 改答案链路 + 系统返回键），零 pageerror
+- [x] 重打包 LensAtlas-1.0.03.apk：版本 10003/1.0.03、arsc STORED、对齐 OK、v2+v3、证书指纹不变、包内含修复代码
+交付：/workspace/LensAtlas-1.0.03.apk、修复后 Lens-Atlas-结业版-源码.html。
+待办：更新 GitHub（需重新提供 PAT，上次的已撤销）。

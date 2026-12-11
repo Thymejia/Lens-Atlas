@@ -34,8 +34,8 @@ curl -s -X POST -H "Authorization: Bearer ${GITHUB_TOKEN}" \
   -H "Content-Type: application/json" \
   "https://api.github.com/repos/${OWNER}/${REPO}/releases" \
   -d '{
-    "tag_name":"v1.0.02",
-    "name":"Lens Atlas v1.0.02",
+    "tag_name":"v1.0.03",
+    "name":"Lens Atlas v1.0.03",
     "body":"首个正式版本。\n\n- 2853 台机身 / 1388 支镜头 / 4856 件配件\n- 快速 6 题 / 详细 10 题智能推荐\n- 六维评分、镜头清单、别名搜索、逐项对比\n- 离线可用，飞行模式完整功能\n\n项目主页：https://thymejia.github.io/Lens-Atlas/",
     "draft":false,
     "prerelease":false
@@ -43,13 +43,13 @@ curl -s -X POST -H "Authorization: Bearer ${GITHUB_TOKEN}" \
 
 echo "[5/5] 上传 APK 到 Release"
 RELEASE_ID=$(curl -s -H "Authorization: Bearer ${GITHUB_TOKEN}" \
-  "https://api.github.com/repos/${OWNER}/${REPO}/releases/tags/v1.0.02" \
+  "https://api.github.com/repos/${OWNER}/${REPO}/releases/tags/v1.0.03" \
   | python3 -c "import sys,json; print(json.load(sys.stdin).get('id',''))")
-if [ -n "$RELEASE_ID" ] && [ -f /workspace/LensAtlas-1.0.02.apk ]; then
+if [ -n "$RELEASE_ID" ] && [ -f /workspace/LensAtlas-1.0.03.apk ]; then
   curl -s -X POST -H "Authorization: Bearer ${GITHUB_TOKEN}" \
     -H "Content-Type: application/vnd.android.package-archive" \
-    --data-binary @/workspace/LensAtlas-1.0.02.apk \
-    "https://uploads.github.com/repos/${OWNER}/${REPO}/releases/${RELEASE_ID}/assets?name=LensAtlas-1.0.02.apk" \
+    --data-binary @/workspace/LensAtlas-1.0.03.apk \
+    "https://uploads.github.com/repos/${OWNER}/${REPO}/releases/${RELEASE_ID}/assets?name=LensAtlas-1.0.03.apk" \
     | python3 -c "import sys,json; d=json.load(sys.stdin); print('  ', d.get('browser_download_url') or d.get('message'))"
 fi
 

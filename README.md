@@ -8,7 +8,7 @@
 
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Android%206.0%2B-green.svg)](https://www.android.com)
-[![Version](https://img.shields.io/badge/version-1.0.02-orange.svg)](https://github.com/Thymejia/Lens-Atlas/releases/latest)
+[![Version](https://img.shields.io/badge/version-1.0.03-orange.svg)](https://github.com/Thymejia/Lens-Atlas/releases/latest)
 
 [**下载 APK**](https://github.com/Thymejia/Lens-Atlas/releases/latest) · [**项目主页**](https://thymejia.github.io/Lens-Atlas/) · [**技术解析**](docs/TECHNICAL.md) · [**构建指南**](docs/BUILD.md)
 
@@ -48,7 +48,7 @@ Lens Atlas 的做法是：把这些约束变成**几个可回答的问题**，�
 
 ### 下载安装
 
-前往 [Releases 页面](https://github.com/Thymejia/Lens-Atlas/releases/latest) 下载 `LensAtlas-1.0.02.apk`，安装到 Android 7.0+ 设备。
+前往 [Releases 页面](https://github.com/Thymejia/Lens-Atlas/releases/latest) 下载 `LensAtlas-1.0.03.apk`，安装到 Android 7.0+ 设备。
 
 > 应用不申请网络权限也能完整使用核心功能；MQTT 公告与 AI 精排为可选联网能力，关闭网络时自动走本地逻辑。
 

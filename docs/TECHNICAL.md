@@ -238,7 +238,7 @@ aapt2 compile 资源 → aapt2 link (assets + manifest)
 → zip 塞 dex → zipalign 4 字节对齐 → apksigner v1+v2 签名
 ```
 
-版本：`com.lensatlas.app` / versionCode 10002 / versionName 1.0.02 / minSdk 24 / targetSdk 34。
+版本：`com.lensatlas.app` / versionCode 10003 / versionName 1.0.03 / minSdk 24 / targetSdk 34。
 
 **签名密钥不进仓库**（安全考虑），构建指南说明如何自签。
 

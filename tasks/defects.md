@@ -309,3 +309,25 @@
   - 修复：官网 + v1 演示稿 + 官网成片 + 竖版备份全部移回 `/workspace` 根目录，删除空归档目录；根治相对路径基准问题。
 - 验证：三份关键交付 Playwright 运行时全绿（官网 23/23 图、新演示稿 8/8、v1 10/10，零 4xx、零 pageerror，清理 PNG 后复验仍通过）；全站 28 HTML 引用审计关键交付零缺失；成片参数未变（3829 帧 / 127.63s / H.264 High / bt709）。
 - 经验：① 素材清理/恢复必须**递归扫描全部子目录**的引用，顶层扫描会漏；② 覆盖式转换前先备份 + 同源比对；③ 抓图用 JS 直调状态/函数，别用脆弱的 UI 点击链；④ 静态资源路径以 HTML 所在目录为基准，归档移动文件会破坏相对路径，要么留在根目录要么建符号链接。
+
+## D-2026-12-11-01 APK 全设备安装失败 -124（resources.arsc 压缩违规）
+- 现象：小米报 `安装失败(-124) 该安装包与您的系统不兼容`，vivo/华为/鸿蒙报"无效安装包/与系统不兼容"，小米触发"病毒"误报。
+- 根因：错误码 -124 精确含义 = `Targeting R+ (version 30 and above) requires resources.arsc to be stored uncompressed and aligned on 4-byte boundary`。旧版 v1.0.01 的 resources.arsc 是 Defl:N（压缩），targetSdk 34≥30 触发系统硬拒。apktool.yml 的 doNotCompress 漏了 resources.arsc。
+- 排查陷阱：① zipalign -c 显示 "Verification succesful" 是假象——它只查对齐不查压缩方式，必须用 unzip -lv 看 Method 列是否 Stored；② 包名混淆——/workspace 发布版是 com.jiathyme.lensfinder（work 套/完整 dex），artifact 目录里另有一套 com.lensatlas.app（finalwork），诊断时必须以发布版为准；③ "病毒"提示是安装失败的安全误报，不是真有病毒；④ 截图里的 1.01-kernel 是用户从别处拿的旧包，非我们发布的 1.0.01。
+- 修复：apktool.yml doNotCompress 加 resources.arsc → apktool b 重建 → zipalign -f -p 4 → apksigner 原 keystore 重签(v2+v3) → 版本升 1.0.02(versionCode 10002)。
+- 验证：arsc=Stored ✓ / zipalign succesful ✓ / targetSdk 34 ✓ / v2+v3 ✓ / 证书 SHA-256 与原版完全一致 ✓ / assets 26 个 + 主程序 7667714 字节完整 ✓。
+- 经验：① targetSdk≥30 的 APK，resources.arsc 必须 Stored+4字节对齐，这是系统硬门槛；② zipalign 通过≠压缩方式正确，两者都要独立验证；③ 用 apktool 重建时 doNotCompress 必须显式列 resources.arsc；④ 重签必须用原 keystore 保持证书指纹一致，否则覆盖安装报"签名不同"。
+
+## D-2026-12-11-02 仓库更新时 APK 文件名与包内版本号不一致
+- 现象：GitHub Release 上的 LensAtlas-1.0.02.apk，aapt2 dump badging 显示 versionCode=10001/versionName=1.0.01。
+- 根因：改 apktool.yml versionInfo→重建得 final-aligned.apk(10002) 后**未重新签名**；交付的仍是改版本号前签的 rebuild2 包(10001)。文件名是人为命名，不代表包内 manifest。
+- 修复：用 final-aligned.apk(10002/1.0.02) 重新签名覆盖工作区，删除并重新上传 Release 资产，aapt2 确认包内版本 10002。
+- 经验：重打包流水线中「改配置→重建→对齐→签名」四步必须完整走完；验收必须读二进制 manifest（aapt2 dump badging）而非文件名/apktool.yml；版本号不升会导致覆盖安装被当降级失败，加重用户"版本问题多"的困扰。
+
+## D-2026-12-11-03 答题结果页点返回界面不变（rankView 状态残留）
+- 现象：智能选机身答完题进结果页（Fujifilm X-T50 / 88%），点左上角返回箭头（以及系统返回键），界面标题从「选机身」变「配器材」但内容仍是结果页；连点多次界面不变。
+- 根因：`pickBody()` 首条判断 `if(state.rankView&&state.mt&&state.mt.rank)return rankResultPage()` 优先于 `if(!pm)return pickModeSelect()`。`match-back` 结果页分支只清了 pm/cf，未清 `state.rankView`/`mt.rank`，导致重渲染再次命中结果页；`window.__appBack` 的 pick 分支同样只清 pm，两个返回路径都漏清精排状态。
+- 排查陷阱：从静态看 `renderPick` 有 `if(!pm)return pickModeSelect()` 似乎能回首页，容易误判为"已修复"；实际内容区由 `pickBody()` 渲染，其 rank 判断优先级更高，必须实测 DOM（hasResult/rankView）而非只看标题。
+- 修复：① `match-back` 开头无条件清 `state.rankView=null; mt.rank=null; mt.res=null`，结果页分支加 `mtReset()`；② `window.__appBack` 的 pick 分支针对 `pm==='cam'&&rankView` 同样清精排状态后回首页。
+- 验证：Playwright 全流程回归 13/13 PASS、零 pageerror——快速6题/详细10题两模式均「结果页→返回→回配器材首页→可重新进入」，且「结果页→回去改答案→返回」链路正常；系统返回键专项验证通过；包内 HTML 含 2 处 BUGFIX 标记。
+- 经验：① 状态机驱动的 UI，返回/退出必须清所有"下游派生状态"（rankView/rank/res），只清导航态(pm/step)会残留；② 渲染函数的判断优先级决定实际显示，修 bug 要顺着渲染链找到最高优先级的命中点；③ 验证界面切换要读 DOM 特征与内部 state，标题变化可能是假象。
