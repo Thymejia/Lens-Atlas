@@ -43,3 +43,11 @@
   1. 用新 APK 更新 v1.0.02 Release（或新建）
   2. 删除/标记旧的 v1.0.01 资产为不兼容
   3. 更新项目页下载链接为 v1.0.02
+
+## 补充：v1.0.02 二次校验发现的版本号遗漏（2026-12-11）
+- 现象：首版交付的 `LensAtlas-1.0.02.apk` 文件名是 1.0.02，但包内二进制 manifest 仍是 `versionCode=10001 / versionName=1.0.01`。
+- 根因：改 `apktool.yml` 的 versionInfo 后重建出 `final-aligned.apk`（10002）却**忘记重新签名**；交付的仍是改版本号之前签的包（源于 rebuild2-aligned，10001）。
+- 风险：版本号未升会导致覆盖安装被系统当成降级而失败，正是用户反复遇到的"版本问题"之一。
+- 修复：用 `final-aligned.apk`（10002/1.0.02）重新签名，替换工作区与 GitHub Release 资产。
+- 验证：包内版本 10002/1.0.02 ✓、arsc compress_type=0(STORED) ✓、zipalign succesful ✓、v2+v3 ✓、证书 SHA-256 与旧版一致(dc57a74a...) ✓、下载件 MD5=ffc35c00... 与本地一致 ✓。
+- 经验：**文件名版本号 ≠ 包内版本号**。重打包后必须用 `aapt2 dump badging` 读二进制 manifest 权威值，不能只看文件名或 apktool.yml。
